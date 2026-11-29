@@ -67,10 +67,10 @@ export function bookingStatusLabel(status: string): string {
   return status.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /**
- * "2026-10-27" + "16:00:00" → "Oct 27, 2026 · 4:00 PM". Read from the parts
+ * "2026-10-27" + "16:00:00" → "October 27, 2026 · 4:00 PM". Read from the parts
  * rather than `new Date(...)`, which Safari rejects for these formats.
  */
 export function formatSchedule(date: string | null, time: string | null): string | null {

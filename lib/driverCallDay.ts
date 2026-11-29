@@ -29,5 +29,5 @@ export function callDayNote(b: CallDayFields): string {
   if (!b.schedule_date || day === b.schedule_date.slice(0, 10)) return ''
   const d = new Date(`${day}T00:00:00Z`)
   if (Number.isNaN(d.getTime())) return ''
-  return ` (${d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' })})`
+  return ` (${d.toLocaleDateString('en-PH', { month: 'long', day: 'numeric', timeZone: 'UTC' })})`
 }

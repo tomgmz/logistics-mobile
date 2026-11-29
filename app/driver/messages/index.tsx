@@ -56,7 +56,7 @@ function formatTime(iso: string): string {
   if (mins < 60) return `${mins}m`
   if (hrs  < 24) return `${hrs}h`
   if (days < 7)  return `${days}d`
-  return d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: PHT })
+  return d.toLocaleDateString('en-PH', { month: 'long', day: 'numeric', timeZone: PHT })
 }
 
 function initials(first: string | null, last: string | null): string {

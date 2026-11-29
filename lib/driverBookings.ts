@@ -218,7 +218,7 @@ export function formatCacheAge(savedAt: string): string {
 
 export function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('en-PH', {
-    month: 'short', day: 'numeric', year: 'numeric',
+    month: 'long', day: 'numeric', year: 'numeric',
   })
 }
 

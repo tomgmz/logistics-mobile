@@ -87,6 +87,6 @@ export function formatGateDate(day: string): string {
   const parsed = new Date(`${day}T00:00:00+08:00`)
   if (Number.isNaN(parsed.getTime())) return day
   return parsed.toLocaleDateString('en-PH', {
-    weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
+    weekday: 'short', month: 'long', day: 'numeric', timeZone: 'Asia/Manila',
   })
 }

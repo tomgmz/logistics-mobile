@@ -65,8 +65,8 @@ const C = {
 const AVATAR = 99
 const AVATAR_RISE = 30.5
 
-/** "28 Nov 2026, 3:05 PM" in Philippine time, built by hand so it reads the same whatever Intl data the phone ships. */
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "November 28, 2026, 3:05 PM" in Philippine time, built by hand so it reads the same whatever Intl data the phone ships. */
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 function formatWhen(iso: string | null | undefined): string {
   if (!iso) return 'Never'
   const t = Date.parse(iso)
@@ -74,7 +74,7 @@ function formatWhen(iso: string | null | undefined): string {
   const d = new Date(t + 8 * 60 * 60 * 1000) // Asia/Manila is UTC+8 all year (no daylight saving).
   const h = d.getUTCHours()
   const m = String(d.getUTCMinutes()).padStart(2, '0')
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}, ${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`
 }
 
 function fullName(p: Profile): string {

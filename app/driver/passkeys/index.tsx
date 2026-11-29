@@ -62,13 +62,13 @@ function extractMessage(err: any, fallback: string): string {
   return err?.response?.data?.message ?? fallback
 }
 
-/** "23 Oct 2026". Built by hand so it reads the same whatever Intl data the phone ships. */
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "October 23, 2026". Built by hand so it reads the same whatever Intl data the phone ships. */
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 function formatDay(iso: string | null | undefined): string | null {
   if (!iso) return null
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
 }
 
 /** The library's own copy assumes no other way in; every driver has email sign-in to fall back on. */

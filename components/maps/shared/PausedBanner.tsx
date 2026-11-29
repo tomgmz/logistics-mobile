@@ -38,10 +38,10 @@ function timeLabel(iso: string | null | undefined): string {
     : t.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
 }
 
-/** "Nov 5" from YYYY-MM-DD, as a calendar day. */
+/** "November 5" from YYYY-MM-DD, as a calendar day. */
 function dayLabel(ymd: string): string {
   const [y, m, d] = ymd.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' })
 }
 
 /** "8:00 AM" from HH:MM. */

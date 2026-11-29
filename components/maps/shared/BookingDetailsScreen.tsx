@@ -239,7 +239,7 @@ const STATUS_TAG: Record<string, { label: string; color: string }> = {
 
 function fmtDate(d: string): string {
   if (!d) return '—'
-  return new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
+  return new Date(d).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })
 }
 
 function fmtTime(t: string): string {
