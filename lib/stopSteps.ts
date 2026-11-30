@@ -30,8 +30,13 @@ import { useCatchUp, useLiveSignal } from '../hooks/useLiveSignal'
  */
 
 export type StepStage = 'arrived' | 'started' | 'finished'
-/** `proof` = the proof confirmation (photo), recorded by the stop's own flow. */
-export type StepTimes = Partial<Record<StepStage | 'proof', string>>
+/**
+ * `proof` = the proof confirmation (photo), recorded by the stop's own flow.
+ * `proofBy: 'office'` = that last step was recorded by the office in place of
+ * the driver ("Complete for the driver"), with no photo: it reads "Recorded by
+ * the office", never "Proof confirmed" (user 2026-12-01).
+ */
+export type StepTimes = Partial<Record<StepStage | 'proof', string>> & { proofBy?: 'office' }
 
 /** "I've arrived" (and a detected arrival) must be this close to the stop. */
 export const ARRIVAL_RADIUS_M = 300
@@ -77,16 +82,23 @@ export async function refreshStopSteps(bookingId: string): Promise<void> {
     const data = await cachedFetch(qk.timeline(bookingId), async () => (await api.get(`/booking/${bookingId}/timeline`)).data)
     const local = await readLocal(bookingId)
     const merged: Record<string, StepTimes> = { ...local }
-    const put = (t: StepTarget, times: Record<string, { at: string } | null>) => {
+    const put = (t: StepTarget, times: Record<string, { at: string; source?: string } | null>) => {
       const k = key(t)
       const server: StepTimes = {}
       // A server before 2026-11-12 sends no `proof`: its `finished` was the proof.
       const old = !('proof' in times)
-      for (const [stage, v] of Object.entries(times)) {
+      for (const stage of ['arrived', 'started', 'finished', 'proof'] as const) {
+        const v = times[stage]
         if (!v?.at) continue
-        ;(server as any)[old && stage === 'finished' ? 'proof' : stage] = v.at
+        server[old && stage === 'finished' ? 'proof' : stage] = v.at
       }
-      merged[k] = { ...(local[k] ?? {}), ...server }
+      const next: StepTimes = { ...(local[k] ?? {}), ...server }
+      // Who recorded the last step is the server's word whenever it has one.
+      if (server.proof) {
+        if (times.proof?.source === 'office') next.proofBy = 'office'
+        else delete next.proofBy
+      }
+      merged[k] = next
     }
     const t: Record<string, LoadedTotal | null> = {}
     for (const trip of data?.data ?? []) {
@@ -222,12 +234,15 @@ export function stepLabel(stage: StepStage | 'proof', kind: 'pickup' | 'dropoff'
   }
 }
 
-/** The step as a done line in the list ("Arrived 09:42"). */
-export function stepDoneLabel(stage: StepStage | 'proof', kind: 'pickup' | 'dropoff'): string {
+/**
+ * The step as a done line in the list ("Arrived 09:42"). A last step the
+ * office recorded has no photo, so it is never called proof.
+ */
+export function stepDoneLabel(stage: StepStage | 'proof', kind: 'pickup' | 'dropoff', times?: StepTimes): string {
   switch (stage) {
     case 'arrived':  return 'Arrived'
     case 'started':  return kind === 'pickup' ? 'Loading started' : 'Unloading started'
     case 'finished': return kind === 'pickup' ? 'Loading finished' : 'Unloading finished'
-    case 'proof':    return 'Proof confirmed'
+    case 'proof':    return times?.proofBy === 'office' ? 'Recorded by the office' : 'Proof confirmed'
   }
 }

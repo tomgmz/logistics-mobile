@@ -49,7 +49,11 @@ export function StopSteps({ kind, times, onNext, compact = false, showButton = t
         <View style={s.row}>
           <Clock size={11} color={D.faint} />
           <Text style={[s.times, compact && { fontSize: 10 }]} numberOfLines={2}>
-            {done.map((st) => `${SHORT[st]} ${hhmm(times[st]!)}`).join(' · ')}
+            {done.map((st) => {
+              // Recorded by the office for the driver: no photo, never "Proof".
+              const name = st === 'proof' && times.proofBy === 'office' ? 'By office' : SHORT[st]
+              return `${name} ${hhmm(times[st]!)}`
+            }).join(' · ')}
           </Text>
         </View>
       )}

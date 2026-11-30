@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { CheckCircle2, Circle, Clock, MapPin } from 'lucide-react-native'
+import { CheckCircle2, Circle, CircleAlert, Clock, MapPin, MinusCircle } from 'lucide-react-native'
 
 import {
   ARRIVAL_RADIUS_M, nextStep, stepDoneLabel, stepLabel,
@@ -17,6 +17,8 @@ const D = {
   faint: '#818181',
   line:  '#333333',
   red:   '#F62626',
+  /** PALETTE.yellow (lib/statusColors): the office stood in for the driver. */
+  yellow: '#ffea00',
 }
 
 /** "09:42" in Philippine time; the driver's own clock may be wrong. */
@@ -99,16 +101,29 @@ export function StopStepModal({ visible, kind, label, times, stop, onRecord, onP
 
           <View style={{ gap: 10, marginTop: 14 }}>
             {STEPS.map((st) => {
-              const at   = times[st]
+              const at     = times[st]
               const isNext = st === next
+              // The office recorded the last step for the driver: no photo, so a
+              // warning mark, not the green tick (user 2026-12-01).
+              const byOffice = st === 'proof' && !!at && times.proofBy === 'office'
+              // The visit is closed but this step was never tapped (the office
+              // closed it, or an older app): say so, never tick it.
+              const skipped  = !at && !!times.proof
               return (
                 <View key={st} style={s.stepRow}>
-                  {at ? <CheckCircle2 size={18} color={D.green} />
+                  {byOffice ? <CircleAlert size={18} color={D.yellow} />
+                    : at ? <CheckCircle2 size={18} color={D.green} />
+                    : skipped ? <MinusCircle size={18} color={D.faint} />
                     : <Circle size={18} color={isNext ? D.cyan : D.faint} />}
-                  <Text style={[s.stepText, at ? { color: D.white } : isNext ? { color: D.cyan } : null]}>
-                    {at ? stepDoneLabel(st, kind) : stepLabel(st, kind)}
-                  </Text>
-                  {at && <Text style={s.stepTime}>{hhmm(at)}</Text>}
+                  <View style={{ flex: 1 }}>
+                    <Text style={[s.stepText, byOffice ? { color: D.yellow } : at ? { color: D.white } : isNext ? { color: D.cyan } : null]}>
+                      {at ? stepDoneLabel(st, kind, times) : stepLabel(st, kind)}
+                    </Text>
+                    {byOffice && <Text style={s.stepNote}>No photo. The office recorded this in place of the driver.</Text>}
+                  </View>
+                  {at ? <Text style={s.stepTime}>{hhmm(at)}</Text>
+                    : skipped ? <Text style={s.stepTime}>Not recorded</Text>
+                    : null}
                 </View>
               )
             })}
@@ -149,7 +164,8 @@ const s = StyleSheet.create({
   head:      { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title:     { color: D.white, fontSize: 16, fontWeight: '700', flex: 1 },
   stepRow:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  stepText:  { color: D.faint, fontSize: 14, flex: 1 },
+  stepText:  { color: D.faint, fontSize: 14 },
+  stepNote:  { color: D.faint, fontSize: 12, marginTop: 2 },
   stepTime:  { color: D.faint, fontSize: 13 },
   error:     { color: D.red, fontSize: 13, marginTop: 12 },
   primary:   { marginTop: 18, backgroundColor: D.cyan, borderRadius: 12, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
