@@ -71,6 +71,8 @@ export function EmergencyCallModal({ reportId, onFallback, onDone }: Props) {
   const callIdRef = useRef<string | null>(null)
   const phaseRef  = useRef<Phase>('starting')
   const closedRef = useRef(false)
+  /** Wall-clock moment the ring window ends (set when the server starts ringing). */
+  const ringEndsRef = useRef<number | null>(null)
   const kit       = loadVoiceKit()
 
   const go = (p: Phase) => { phaseRef.current = p; setPhase(p) }
@@ -120,6 +122,8 @@ export function EmergencyCallModal({ reportId, onFallback, onDone }: Props) {
       }
       if (cancelled) return
       callIdRef.current = started.call_id
+      // Operations' browsers start ringing now, not once our room connects.
+      ringEndsRef.current = Date.now() + started.ring_seconds * 1000
 
       // Which step threw, so a failed call says where it broke.
       let step = 'audio session'
@@ -162,7 +166,7 @@ export function EmergencyCallModal({ reportId, onFallback, onDone }: Props) {
         await room.localParticipant.setMicrophoneEnabled(true)
 
         go('ringing')
-        setLeft(started.ring_seconds)
+        setLeft(Math.max(0, Math.ceil(((ringEndsRef.current ?? Date.now()) - Date.now()) / 1000)))
         // Someone may have answered while we were still connecting.
         if (room.remoteParticipants.size > 0) answered()
       } catch (e: any) {
@@ -189,13 +193,21 @@ export function EmergencyCallModal({ reportId, onFallback, onDone }: Props) {
 
   useEffect(() => () => stopRingback(), [])
 
-  // Ring countdown → no answer → phone call.
+  // Ring countdown → no answer → phone call. Read from the clock on every tick:
+  // a busy JS thread (map, audio) fires timers late, so counting ticks drifts.
   useEffect(() => {
-    if (phase !== 'ringing' || left == null) return
-    if (left <= 0) { void finish('no_answer', true); return }
-    const t = setTimeout(() => setLeft((s) => (s == null ? s : s - 1)), 1000)
-    return () => clearTimeout(t)
-  }, [phase, left, finish])
+    if (phase !== 'ringing') return
+    const tick = () => {
+      const end = ringEndsRef.current
+      if (end == null) return
+      const s = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      setLeft(s)
+      if (s <= 0) void finish('no_answer', true)
+    }
+    tick()
+    const t = setInterval(tick, 250)
+    return () => clearInterval(t)
+  }, [phase, finish])
 
   // Call timer.
   useEffect(() => {
