@@ -20,6 +20,8 @@ import { PH_MIN_ZOOM, useKeepCameraInPhilippines } from '../../../lib/philippine
 import { fitZoom } from '../../../lib/mapFit'
 import type { LatLng } from '../../../types/navigation.types'
 import { useLiveSignal } from '../../../hooks/useLiveSignal'
+import { readCurrentFix } from '../../../lib/stopGeofence'
+import { formatDuration } from '../../../lib/duration'
 
 /**
  * The route, to look at — no guidance, no GPS, no confirmations.
@@ -32,8 +34,11 @@ import { useLiveSignal } from '../../../hooks/useLiveSignal'
  * Drawn with the Google Maps SDK's plain MapView — the same provider the
  * navigation screens use, not a second map stack just for the preview.
  *
- * The line runs from the PICKUP through the drop-offs, not from wherever the
- * driver happens to be standing: this previews the job, not a trip.
+ * The job line (cyan) runs from the PICKUP through the drop-offs. A second,
+ * white line (user 2026-12-01) runs from where the driver is now to the pickup,
+ * with its distance and drive time, so they can judge when to leave. It needs
+ * the phone's location: without it (permission off, no fix) the job line
+ * still shows and the footer says why the other one is missing.
  */
 
 interface Props {
@@ -77,6 +82,20 @@ const C = {
   red:     '#f62626',
 }
 
+/** The drive from the driver's position to the pickup. */
+interface Approach {
+  points:  LatLng[]
+  meters:  number
+  seconds: number
+}
+
+const secondsOf = (d: unknown) => (typeof d === 'string' ? parseInt(d, 10) || 0 : 0)
+
+function formatDistance(meters: number): string {
+  if (meters < 1000) return `${Math.round(meters)} m`
+  return `${(meters / 1000).toFixed(meters < 100_000 ? 1 : 0)} km`
+}
+
 /** Our coords are {latitude, longitude}; the Google SDK speaks {lat, lng}. */
 const g = (p: LatLng) => ({ lat: p.latitude, lng: p.longitude })
 
@@ -94,6 +113,10 @@ export default function RoutePreviewScreen({ bookingId, onBack }: Props) {
   const [origin,   setOrigin]   = useState<{ latitude: number; longitude: number; address: string } | null>(null)
   const [stops,    setStops]    = useState<PreviewStop[]>([])
   const [polyline, setPolyline] = useState<LatLng[]>([])
+  // Driver → pickup. `approachNote` says why it is missing, when it is.
+  const [me,          setMe]          = useState<LatLng | null>(null)
+  const [approach,    setApproach]    = useState<Approach | null>(null)
+  const [approachNote, setApproachNote] = useState<string | null>(null)
   const [mapReady, setMapReady] = useState(false)
   // Measured from layout: the fit below needs the real viewport, not a guess.
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
@@ -175,6 +198,50 @@ export default function RoutePreviewScreen({ bookingId, onBack }: Props) {
 
   useEffect(() => { load() }, [load])
 
+  // Driver → pickup, once the pickup is known (and again when it moves).
+  const pickupLat = origin?.latitude
+  const pickupLng = origin?.longitude
+  const loadApproach = useCallback(async () => {
+    if (pickupLat == null || pickupLng == null) return
+    setApproachNote(null)
+    const fix = await readCurrentFix()
+    if (!fix) {
+      setMe(null)
+      setApproach(null)
+      setApproachNote('Turn on location to see the way from you to the pickup.')
+      return
+    }
+    const here = { latitude: fix.latitude, longitude: fix.longitude }
+    setMe(here)
+    try {
+      const { data } = await api.post('/directions', {
+        origin:      { location: { latLng: here } },
+        destination: { location: { latLng: { latitude: pickupLat, longitude: pickupLng } } },
+        travelMode:        'DRIVE',
+        routingPreference: 'TRAFFIC_AWARE',
+        units:             'METRIC',
+        fast:              true,
+        extraComputations: [],
+      })
+      const r = data?.data?.routes?.[0]
+      const encoded = r?.polyline?.encodedPolyline
+      if (!encoded) {
+        setApproach(null)
+        setApproachNote('No road route from you to the pickup.')
+        return
+      }
+      setApproach({
+        points:  decodePolyline(encoded),
+        meters:  Number(r.distanceMeters) || 0,
+        seconds: secondsOf(r.duration),
+      })
+    } catch {
+      setApproach(null)
+      setApproachNote('Could not get the way from you to the pickup right now.')
+    }
+  }, [pickupLat, pickupLng])
+  useEffect(() => { void loadApproach() }, [loadApproach])
+
   // Live: the office moving, adding or removing a stop redraws the preview.
   // The road line is a billed Google call, so only a real change to the
   // points (not every booking signal) reloads it.
@@ -222,6 +289,25 @@ export default function RoutePreviewScreen({ bookingId, onBack }: Props) {
     })
   }, [mapReady, origin, stops])
 
+  // The driver's own pin and the white driver → pickup line. Stable ids, so a
+  // redraw replaces them instead of stacking copies.
+  useEffect(() => {
+    const map = controller.current
+    if (!map || !mapReady || !me) return
+    void map.addMarker({ id: 'me', position: g(me), title: 'You', snippet: 'Your position now' })
+  }, [mapReady, me])
+
+  useEffect(() => {
+    const map = controller.current
+    if (!map || !mapReady || !approach || approach.points.length < 2) return
+    void map.addPolyline({
+      id:     'preview-approach',
+      points: approach.points.map(g),
+      color:  C.white,
+      width:  6,
+    })
+  }, [mapReady, approach])
+
   // Drawing the route line is separate: it arrives after the markers do, once
   // /directions answers.
   useEffect(() => {
@@ -244,9 +330,13 @@ export default function RoutePreviewScreen({ bookingId, onBack }: Props) {
     const map = controller.current
     if (!map || !mapReady || !origin || viewport.height === 0) return
 
-    const points: LatLng[] = polyline.length > 0
-      ? polyline
-      : [origin, ...stops.map((s) => ({ latitude: s.latitude, longitude: s.longitude }))]
+    const points: LatLng[] = [
+      ...(polyline.length > 0
+        ? polyline
+        : [origin, ...stops.map((s) => ({ latitude: s.latitude, longitude: s.longitude }))]),
+      // The way from the driver widens the frame too.
+      ...(approach ? approach.points : me ? [me] : []),
+    ]
 
     const lats = points.map((p) => p.latitude)
     const lngs = points.map((p) => p.longitude)
@@ -268,14 +358,15 @@ export default function RoutePreviewScreen({ bookingId, onBack }: Props) {
       tilt:    0,
       bearing: 0,
     })
-  }, [mapReady, origin, stops, polyline, viewport, insets.top, insets.bottom])
+  }, [mapReady, origin, stops, polyline, approach, me, viewport, insets.top, insets.bottom])
 
   // A retry has to be able to redraw.
   const retry = useCallback(() => {
     drawnRef.current = false
     setPolyline([])
     load()
-  }, [load])
+    void loadApproach()
+  }, [load, loadApproach])
 
   return (
     <View
@@ -336,6 +427,13 @@ export default function RoutePreviewScreen({ bookingId, onBack }: Props) {
 
       {!loading && !error && (
         <View style={[s.footer, { paddingBottom: insets.bottom + 14 }]}>
+          {approach ? (
+            <Text style={s.footerLead}>
+              From you to the pickup: {formatDistance(approach.meters)} · about {formatDuration(approach.seconds / 60)}
+            </Text>
+          ) : approachNote ? (
+            <Text style={s.footerText}>{approachNote}</Text>
+          ) : null}
           <Text style={s.footerText}>
             Pickup + {stops.length} drop-off{stops.length === 1 ? '' : 's'}
             {polyline.length === 0 ? ' · route line unavailable offline' : ''}
@@ -446,5 +544,12 @@ const s = StyleSheet.create({
     color:     C.faint,
     fontSize:  12,
     textAlign: 'center',
+  },
+  footerLead: {
+    color:        C.white,
+    fontSize:     13,
+    fontWeight:   '700',
+    textAlign:    'center',
+    marginBottom: 4,
   },
 })

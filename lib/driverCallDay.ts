@@ -1,6 +1,6 @@
 /**
  * The driver's call time has its own day since 2026-11-17: the booking day or
- * the day before (a 12:00 AM start can have a 10:00 PM call the night before).
+ * any day before it (a 12:00 AM start can have a 10:00 PM call the night before).
  * The screens show the time as before and add the day only when it differs
  * from the booking day, e.g. "10:00 PM (Nov 11)".
  */

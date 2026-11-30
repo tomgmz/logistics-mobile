@@ -51,6 +51,9 @@ import FileImage from '../FileImage'
  * Built from the Figma report-info frames (2984:131, 2984:262, 2985:434).
  */
 
+/** Same cap as the server (schema/driver/report.schema.ts mediaUrls .max(10)). */
+const MAX_REPORT_PHOTOS = 10
+
 const D = {
   bg:     '#000000',
   card:   '#0e1010',
@@ -138,6 +141,7 @@ export function ReportForm({
   const [subType, setSubType]     = useState<string | null>(initial?.sub_type ?? null)
   const [description, setDescription] = useState(initial?.description ?? '')
   const [photos, setPhotos]       = useState<string[]>([])
+  const photosFull = photos.length >= MAX_REPORT_PHOTOS
   const [uploading, setUploading] = useState(false)
   const [mediaError, setMediaError] = useState<string | null>(null)
 
@@ -298,19 +302,21 @@ export function ReportForm({
 
       <Section
         title="PHOTOS"
-        hint="Optional evidence for your report. Take a photo now or choose one from your gallery."
+        hint={photosFull
+          ? `${MAX_REPORT_PHOTOS} of ${MAX_REPORT_PHOTOS} photos added. Remove one to add another.`
+          : `Optional evidence for your report, up to ${MAX_REPORT_PHOTOS} photos. Take a photo now or choose one from your gallery.`}
       >
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <MediaTile
             icon={<Camera size={22} color={D.faint} />}
             label="Take photo"
-            disabled={busy || uploading}
+            disabled={busy || uploading || photosFull}
             onPress={() => addPhoto('camera')}
           />
           <MediaTile
             icon={<ImageIcon size={22} color={D.faint} />}
             label="From gallery"
-            disabled={busy || uploading}
+            disabled={busy || uploading || photosFull}
             onPress={() => addPhoto('library')}
           />
           {uploading && (
