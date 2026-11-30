@@ -36,7 +36,7 @@ import {
   memoryDriverBookings,
   filterBookings,
   statusConfigFor,
-  formatDate,
+  formatShortDate,
   formatTime,
   getProgress,
   readCache,
@@ -402,7 +402,7 @@ function ActiveOrderCard({
           <Text className="text-sm font-medium text-black">{ref}</Text>
           <View className="h-1 w-1 rounded-full bg-[#818181]" />
           <Text className="text-sm font-medium text-[#818181]">
-            {formatDate(booking.schedule_date)}
+            {formatShortDate(booking.schedule_date)}
           </Text>
         </View>
 

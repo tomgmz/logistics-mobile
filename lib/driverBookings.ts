@@ -222,6 +222,13 @@ export function formatDate(dateStr: string): string {
   })
 }
 
+/** "Dec 1, 2026" — for tight spots like the home screen card's header row. */
+export function formatShortDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString('en-PH', {
+    month: 'short', day: 'numeric', year: 'numeric',
+  })
+}
+
 export function formatTime(timeStr: string): string {
   const [h, m] = timeStr.split(':')
   const hour   = parseInt(h, 10)

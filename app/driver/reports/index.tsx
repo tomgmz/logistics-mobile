@@ -51,6 +51,7 @@ const D = {
   white: '#ffffff',
   faint: '#818181',
   cyan:  '#4df9ed',
+  teal:  '#073b38',
   red:   '#f62626',
 }
 
@@ -206,16 +207,17 @@ export default function ReportsScreen() {
         activeOpacity={0.85}
         accessibilityRole="button"
         accessibilityLabel="Report a case"
+        // Same button as Messages' new-message +, so the two read as one control.
         style={{
-          position: 'absolute', right: 20, bottom: insets.bottom + 24,
-          width: 56, height: 56, borderRadius: 999,
+          position: 'absolute', right: 16, bottom: insets.bottom + 20,
+          width: 48, height: 48, borderRadius: 24,
           alignItems: 'center', justifyContent: 'center',
-          backgroundColor: D.cyan,
-          shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10,
-          shadowOffset: { width: 0, height: 4 }, elevation: 6,
+          backgroundColor: D.teal, borderWidth: 2, borderColor: D.cyan,
+          shadowColor: D.cyan, shadowOpacity: 0.35, shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 }, elevation: 6,
         }}
       >
-        <Plus size={26} color="#000" strokeWidth={2.5} />
+        <Plus size={26} color={D.cyan} strokeWidth={2.2} />
       </TouchableOpacity>
 
       <ReportOptionModal

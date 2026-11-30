@@ -225,21 +225,17 @@ export function completeBooking(bookingId: string): Promise<void> {
  *
  * The last box coming off the truck is not the end of the job — the vehicle
  * still has to come home. Confirmed once, after the booking is completed. No
- * photo: the truck being in the yard is something the fleet can see, and asking
- * for a picture of a parking space at the end of a shift is friction with no
- * evidential value.
+ * photo and no position: the truck being in the yard is something the fleet
+ * can see, and the parking location is not recorded (user 2026-12-01).
  */
-export function confirmFleetReturn(
-  bookingId: string,
-  proof?: StopProofContext,
-): Promise<void> {
+export function confirmFleetReturn(bookingId: string): Promise<void> {
   void stopTracking().catch(() => {})
 
   return enqueue({
     id:   `fleet-return:${bookingId}`,
     kind: 'complete',
     url:  `/driver/bookings/${bookingId}/fleet-return`,
-    body: stopProofBody(proof),
+    body: {},
   }).then(() => flush())
 }
 
