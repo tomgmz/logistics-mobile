@@ -44,7 +44,7 @@ function NotifRow({ n, onPress }: { n: AppNotification; onPress: () => void }) {
           </Text>
           <Text style={styles.rowTime}>{timeAgo(n.created_at)}</Text>
         </View>
-        <Text style={styles.rowBodyText} numberOfLines={n.type === 'driver.license_expiring' ? undefined : 2}>{n.body}</Text>
+        <Text style={styles.rowBodyText} numberOfLines={2}>{n.body}</Text>
       </View>
     </TouchableOpacity>
   )
@@ -58,7 +58,6 @@ export default function NotificationsScreen() {
   const unreadCount = useNotificationStore((s) => s.unreadCount)
   const loading     = useNotificationStore((s) => s.loading)
   const hydrate     = useNotificationStore((s) => s.hydrate)
-  const markRead    = useNotificationStore((s) => s.markRead)
   const markAllRead = useNotificationStore((s) => s.markAllRead)
   const page        = useNotificationStore((s) => s.page)
   const total       = useNotificationStore((s) => s.total)
@@ -76,20 +75,11 @@ export default function NotificationsScreen() {
 
   useEffect(() => { hydrate() }, [hydrate])
 
+  // The details screen shows the whole message and marks it read; its
+  // Open booking button goes on to the booking.
   const onPressItem = useCallback((n: AppNotification) => {
-    if (!n.read_at) markRead(n.notification_id)
-    // A license expiry notice is about the driver, not a delivery; the row itself
-    // is the whole message, so tapping it only marks it read.
-    if (n.type === 'driver.license_expiring') return
-    // Deep-link to the specific booking; fall back to the assignment list.
-    const bookingId =
-      n.booking_id ?? (typeof n.data?.booking_id === 'string' ? n.data.booking_id : null)
-    if (bookingId) {
-      router.push({ pathname: '/driver/maps/[bookingId]', params: { bookingId } })
-    } else {
-      router.push('/driver/driver-assignment')
-    }
-  }, [markRead, router])
+    router.push({ pathname: '/driver/notifications/[notificationId]', params: { notificationId: n.notification_id } })
+  }, [router])
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>

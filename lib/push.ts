@@ -176,7 +176,8 @@ function routeFromNotification(data: Record<string, unknown> | undefined): void 
     }
     return
   }
-  // License expiry reminder: open the list, where the full notice is shown.
+  // License expiry reminder: open the list; the push carries no notification
+  // id, so the driver taps the row there for the full notice.
   if (data.type === 'driver.license_expiring') {
     router.push('/driver/notifications')
     return
