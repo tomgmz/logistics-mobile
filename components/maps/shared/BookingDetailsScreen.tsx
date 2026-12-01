@@ -494,6 +494,10 @@ export default function BookingDetailsScreen({ bookingId, onStart, onPreview, on
   // Telling the server the delivery has started. The button waits on it: if the
   // office re-assigned the booking a moment ago, the map must not open.
   const [starting, setStarting] = useState(false)
+  // The re-read of the booking that Start does before anything else: a round
+  // trip on a weak signal, so the button shows a spinner for it too.
+  const [preparing, setPreparing] = useState(false)
+  const opening = starting || preparing
 
   /**
    * The server is told first, then the map opens. A refusal is shown and the map
@@ -658,6 +662,7 @@ export default function BookingDetailsScreen({ bookingId, onStart, onPreview, on
     // on screen stands and the server still refuses the pickup.
     let gate = currentGate
     if (!offline) {
+      setPreparing(true)
       try {
         const data = await fetchBookingBody(bookingId)
         setBooking(data.data)
@@ -665,6 +670,8 @@ export default function BookingDetailsScreen({ bookingId, onStart, onPreview, on
         gate = navigationGate(data.data)
       } catch {
         // Keep the gate we have.
+      } finally {
+        setPreparing(false)
       }
     }
 
@@ -1388,30 +1395,39 @@ export default function BookingDetailsScreen({ bookingId, onStart, onPreview, on
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={handleResume}
-            disabled={starting}
+            disabled={opening}
             accessibilityRole="button"
-            accessibilityLabel="Resume navigation for this delivery"
-            style={[s.startBtn, starting && { opacity: 0.6 }]}
+            accessibilityLabel={opening ? 'Opening the map' : 'Resume navigation for this delivery'}
+            accessibilityState={{ busy: opening, disabled: opening }}
+            style={[s.startBtn, opening && s.startBtnBusy]}
           >
-            <Navigation size={20} color={D.cyan} strokeWidth={2} />
-            <Text style={s.startText}>Resume Navigation</Text>
+            {opening
+              ? <ActivityIndicator size="small" color={D.cyan} />
+              : <Navigation size={20} color={D.cyan} strokeWidth={2} />}
+            <Text style={s.startText}>{opening ? 'Opening map…' : 'Resume Navigation'}</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => void handleStart()}
-            disabled={starting}
+            disabled={opening}
             accessibilityRole="button"
             accessibilityLabel={
-              gate.reason === 'vehicle_out_of_service' ? 'Navigation locked, the vehicle is out of service'
+              opening ? 'Opening the map'
+              : gate.reason === 'vehicle_out_of_service' ? 'Navigation locked, the vehicle is out of service'
               : gate.locked ? 'Navigation locked until the scheduled day' : 'Start navigation'
             }
-            style={[s.startBtn, gate.locked && s.startBtnLocked, starting && { opacity: 0.6 }]}
+            accessibilityState={{ busy: opening, disabled: opening }}
+            style={[s.startBtn, gate.locked && s.startBtnLocked, opening && s.startBtnBusy]}
           >
-            {gate.locked
-              ? <Lock size={18} color={D.faint} strokeWidth={2} />
-              : <Navigation size={20} color={D.cyan} strokeWidth={2} />}
-            <Text style={[s.startText, gate.locked && { color: D.faint }]}>Start Navigation</Text>
+            {opening
+              ? <ActivityIndicator size="small" color={gate.locked ? D.faint : D.cyan} />
+              : gate.locked
+                ? <Lock size={18} color={D.faint} strokeWidth={2} />
+                : <Navigation size={20} color={D.cyan} strokeWidth={2} />}
+            <Text style={[s.startText, gate.locked && { color: D.faint }]}>
+              {opening ? 'Opening map…' : 'Start Navigation'}
+            </Text>
           </TouchableOpacity>
         )}
 
@@ -1422,12 +1438,16 @@ export default function BookingDetailsScreen({ bookingId, onStart, onPreview, on
           <TouchableOpacity
             activeOpacity={0.75}
             onPress={() => (resumable ? handleResume() : startWithOfflineCheck(false))}
+            disabled={opening}
             accessibilityRole="button"
-            accessibilityLabel="Resume navigation for this delivery"
-            style={s.previewBtn}
+            accessibilityLabel={opening ? 'Opening the map' : 'Resume navigation for this delivery'}
+            accessibilityState={{ busy: opening, disabled: opening }}
+            style={[s.previewBtn, opening && s.startBtnBusy]}
           >
-            <Navigation size={16} color={D.white} strokeWidth={2} />
-            <Text style={s.previewText}>Resume navigation</Text>
+            {opening
+              ? <ActivityIndicator size="small" color={D.white} />
+              : <Navigation size={16} color={D.white} strokeWidth={2} />}
+            <Text style={s.previewText}>{opening ? 'Opening map…' : 'Resume navigation'}</Text>
           </TouchableOpacity>
         )}
 
@@ -2534,6 +2554,7 @@ const s = StyleSheet.create({
     backgroundColor: 'transparent',
     borderColor:     D.cardLine,
   },
+  startBtnBusy: { opacity: 0.75 },
 
   lockNote: {
     flexDirection:  'row',

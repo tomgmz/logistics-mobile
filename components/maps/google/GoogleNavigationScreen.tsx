@@ -62,8 +62,9 @@ export default function GoogleNavigationScreen({ bookingId, routeToken, earlySta
 
   if (!Inner) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0a0a0a' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#0a0a0a' }}>
         <ActivityIndicator size="large" color="#4df9ed" />
+        <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: '700' }}>Opening map…</Text>
       </View>
     )
   }
