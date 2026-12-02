@@ -32,6 +32,7 @@ import { getMobileRoute } from '../lib/config/roleRoutes'
 import { checkPasskeySupport, getPasskey, PasskeyCancelled } from '../lib/passkeys'
 import { FONTS } from '../lib/config/fonts'
 import { ConfirmDialog } from './ui/ConfirmDialog'
+import { appAlert } from '../lib/appAlert'
 
 const CYAN  = '#4df9ed'
 const MUTED = '#818181'
@@ -777,6 +778,15 @@ export default function SignInScreen() {
       router.replace(route as any)
     } catch (err: any) {
       const message = extractMessage(err, 'Incorrect password. Try again.')
+      // After an IT Administrator reset the temporary password is not enough:
+      // the server has emailed a code, so go straight to the code screen.
+      if (err?.response?.data?.code === 'EMAIL_CODE_REQUIRED') {
+        setPassword('')
+        setMethod('otp')
+        setStep('otp')
+        appAlert('Check your email', message)
+        return
+      }
       setError(message)
       await handleLockError(message, email)
     } finally {
