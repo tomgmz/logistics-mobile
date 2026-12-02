@@ -235,7 +235,8 @@ export default function ChangePasswordPage() {
                   textTransform: 'uppercase',
                   lineHeight: headerTitleSize + 6,
                 }}>
-                  Set a New{'\n'}Password
+                  {/* A new account sets its first password; after an IT reset it is a new one. */}
+                  {user.must_change_reason === 'it_reset' ? 'Set a New\nPassword' : 'Set\nPassword'}
                 </Text>
                 <Text style={{
                   color: 'rgba(255,255,255,0.35)',
