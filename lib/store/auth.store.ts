@@ -79,7 +79,8 @@ export const useAuthStore = create<AuthStore>()(
                 role:                  state.user.role,
                 status:                state.user.status,
                 must_change_password:  state.user.must_change_password ?? false,
-                drivers:               state.user.drivers ?? null,
+                must_change_reason:    state.user.must_change_reason ?? null,
+                drivers:              state.user.drivers ?? null,
                 clients:               state.user.clients ?? null,
               },
               // Tokens are NOT saved here: TokenStore (secure storage) is their

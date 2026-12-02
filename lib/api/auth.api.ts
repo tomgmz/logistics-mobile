@@ -306,6 +306,8 @@ export interface AuthUser {
   role:                  string
   status:                string
   must_change_password?: boolean
+  /** Why the password change is forced: null = a new account, 'it_reset' = the IT Administrator reset it. */
+  must_change_reason?:   'it_reset' | null
 
   drivers?: {
     driver_id:        string

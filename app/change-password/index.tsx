@@ -235,7 +235,7 @@ export default function ChangePasswordPage() {
                   textTransform: 'uppercase',
                   lineHeight: headerTitleSize + 6,
                 }}>
-                  Set Your{'\n'}Password
+                  Set a New{'\n'}Password
                 </Text>
                 <Text style={{
                   color: 'rgba(255,255,255,0.35)',
@@ -243,11 +243,18 @@ export default function ChangePasswordPage() {
                   lineHeight: 16,
                   letterSpacing: 0.2,
                 }}>
-                  Welcome,{' '}
-                  <Text style={{ color: 'rgba(77,249,237,0.75)' }}>
-                    {user.first_name ?? user.email}
-                  </Text>
-                  .{' '}A new password is required to continue.
+                  {/* Says why: an IT Administrator reset, or a new account's first sign-in. */}
+                  {user.must_change_reason === 'it_reset' ? (
+                    'Your password was reset by the IT Administrator. Set your own password to continue.'
+                  ) : (
+                    <>
+                      Welcome,{' '}
+                      <Text style={{ color: 'rgba(77,249,237,0.75)' }}>
+                        {user.first_name ?? user.email}
+                      </Text>
+                      .{' '}Set your own password to continue.
+                    </>
+                  )}
                 </Text>
               </View>
             </View>
