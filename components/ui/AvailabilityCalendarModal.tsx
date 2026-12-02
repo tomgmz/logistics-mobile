@@ -27,15 +27,15 @@ import { ConfirmDialog } from './ConfirmDialog'
  * schedules against. It opens upward from the pill and covers it, because it is
  * the same control expanded — not a separate screen.
  *
- * Which days can be changed is the server's rule (`editable` on the month read),
- * and every other day is drawn in the muted grey the design uses:
+ * Which days can be changed is the server's rule (`editable` on the month read):
+ * today up to the same date next month. Every other day is drawn in the muted
+ * grey the design uses:
  *   - days already past (the driver cannot re-plan yesterday);
- *   - this week (Sunday to Saturday) once it has a set day: it is fixed, and the
- *     driver calls the Operations Manager to drop a day;
- *   - next month, except its first week from this month's second-to-last week
- *     on. Then a ‹ › pair by the month name pages to next month, where only
- *     that first week can be ticked. One draft covers both pages; one save
- *     sends both months.
+ *   - days the driver already has a delivery on: fixed, and the driver calls
+ *     the Operations Manager to drop one;
+ *   - days more than one month ahead.
+ * A ‹ › pair by the month name pages to next month. One draft covers both
+ * pages; one save sends both months.
  * Sundays are tickable — transit runs seven days a week.
  *
  * A ticked day is a circle once it is saved and a square while it is only in
@@ -66,17 +66,9 @@ function toDay(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
-/** The Sunday that starts `day`'s calendar row, as 'YYYY-MM-DD'. */
-function weekStartOf(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay())
-  return d.toISOString().slice(0, 10)
-}
-
-function addDays(day: string, n: number): string {
-  const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
+/** 'January 2' for a 'YYYY-MM-DD' day. */
+function longDay(day: string): string {
+  return `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`
 }
 
 interface Cell {
@@ -129,7 +121,8 @@ export default function AvailabilityCalendarModal({ open, onClose }: Availabilit
   const storedMonth = useAvailabilityStore((s) => s.month)
   const serverToday = useAvailabilityStore((s) => s.today)
   const editableDays = useAvailabilityStore((s) => s.editable)
-  const weekLocked  = useAvailabilityStore((s) => s.weekLocked)
+  const bookedDays  = useAvailabilityStore((s) => s.booked)
+  const windowTo    = useAvailabilityStore((s) => s.windowTo)
   const nextMonth   = useAvailabilityStore((s) => s.next)
   const loadingDays = useAvailabilityStore((s) => s.loadingDays)
   const savingDays  = useAvailabilityStore((s) => s.savingDays)
@@ -143,8 +136,8 @@ export default function AvailabilityCalendarModal({ open, onClose }: Availabilit
   const [dirty, setDirty] = useState(false)
   // Which "are you sure" card is up over the calendar: saving, or discarding.
   const [confirming, setConfirming] = useState<'save' | 'discard' | null>(null)
-  // Which month page is showing: this month, or next month (only while next
-  // month's first week is open). One draft covers both; one save sends both.
+  // Which month page is showing: this month, or next month (the one-month
+  // window runs into it). One draft covers both; one save sends both.
   const [onNextPage, setOnNextPage] = useState(false)
   // Why the day just tapped can't be changed (cleared after a few seconds).
   const [hint, setHint] = useState<string | null>(null)
@@ -175,7 +168,7 @@ export default function AvailabilityCalendarModal({ open, onClose }: Availabilit
     if (storedMonth === monthKey) setDraft([...storedDays, ...(nextMonth?.days ?? [])].sort())
   }, [open, dirty, storedDays, storedMonth, monthKey, nextMonth])
 
-  // Next month's first week rides on this month's draft; a save splits it again.
+  // Next month's days ride on this month's draft; a save splits it again.
   const nextKey   = nextMonth?.month ?? null
   const draftThis = useMemo(() => draft.filter((d) => d.startsWith(monthKey)), [draft, monthKey])
   const draftNext = useMemo(
@@ -256,19 +249,21 @@ export default function AvailabilityCalendarModal({ open, onClose }: Availabilit
     ? editableSet.has(day)
     : day.startsWith(monthKey) && day >= today)
 
-  const weekFrom = weekStartOf(today)
-  const weekTo   = addDays(weekFrom, 6)
   const nextName = nextMonth ? MONTHS[Number(nextMonth.month.slice(5, 7)) - 1] : null
+  const booked   = useMemo(
+    () => new Set([...bookedDays, ...(nextMonth?.booked ?? [])]),
+    [bookedDays, nextMonth],
+  )
 
   /** Why a day can't be changed, in the driver's words (same rules as the server). */
   const lockedReason = (day: string): string => {
     if (day < today) return 'This day has already passed.'
-    if (weekLocked && day >= weekFrom && day <= weekTo) {
-      return 'This week is fixed because you already have days set in it. '
-        + 'Call the Operations Manager if you cannot work a day you set.'
+    if (booked.has(day)) {
+      return `You already have a delivery on ${longDay(day)}, so this day can't be changed. `
+        + 'Call the Operations Manager if you cannot make it.'
     }
-    if (nextMonth && day.startsWith(nextMonth.month) && nextName) {
-      return `Only the first week of ${nextName} can be set now. The rest opens on ${nextName} 1.`
+    if (windowTo && day > windowTo) {
+      return `You can set days up to ${longDay(windowTo)}, one month from today. One more day opens each day.`
     }
     return 'This day cannot be changed now.'
   }
@@ -288,16 +283,14 @@ export default function AvailabilityCalendarModal({ open, onClose }: Availabilit
     if (draft.length === 0) {
       return `You are clearing every day in ${label}. You will not be assignable to any delivery until you tick a day.`
     }
-    // Saving a day in this week fixes the week; say so before it happens.
-    const fixesWeek = !weekLocked && draft.some((d) => d >= today && d >= weekFrom && d <= weekTo)
-    const plural    = (n: number) => `${n} day${n === 1 ? '' : 's'}`
-    const nextPart  = draftNext.length > 0 && nextName
-      ? ` and ${plural(draftNext.length)} in the first week of ${nextName}`
+    const plural   = (n: number) => `${n} day${n === 1 ? '' : 's'}`
+    const nextPart = draftNext.length > 0 && nextName
+      ? ` and ${plural(draftNext.length)} in ${nextName}`
       : ''
     return `You can be assigned a delivery on ${plural(draftThis.length)} in ${label}${nextPart}. `
-      + 'The Operations Manager can assign you on any of them.'
-      + (fixesWeek ? ' Once saved, this week is fixed and cannot be changed in the app.' : '')
-  }, [draft, draftThis, draftNext, nextName, month, year, weekLocked, weekFrom, weekTo, today])
+      + 'The Operations Manager can assign you on any of them. '
+      + 'Once you are given a delivery on a day, that day can no longer be changed in the app.'
+  }, [draft, draftThis, draftNext, nextName, month, year])
 
   const toggle = (day: string) => {
     setDirty(true)
@@ -379,7 +372,7 @@ export default function AvailabilityCalendarModal({ open, onClose }: Availabilit
                 <Text style={styles.month}>{MONTHS[viewMonth]} {viewYear}</Text>
                 {loadingDays && <ActivityIndicator size="small" color={COLORS.muted} />}
 
-                {/* Only while next month's first week is open: this month ‹ › next. */}
+                {/* This month ‹ › next month (the one-month window runs into it). */}
                 {hasNext && (
                   <View style={styles.monthNav}>
                     <TouchableOpacity
@@ -480,12 +473,10 @@ export default function AvailabilityCalendarModal({ open, onClose }: Availabilit
                 ))}
               </View>
 
-              {hasNext && nextName && (
+              {!!windowTo && (
                 <Text style={styles.note}>
-                  {`You can now set the first week of ${nextName}. `}
-                  {showingNext
-                    ? `The rest of ${nextName} opens on ${nextName} 1.`
-                    : `Tap › to go to ${nextName}.`}
+                  {`You can set days up to ${longDay(windowTo)}.`}
+                  {hasNext && nextName && !showingNext ? ` Tap › to go to ${nextName}.` : ''}
                 </Text>
               )}
 

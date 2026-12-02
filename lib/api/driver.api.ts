@@ -49,11 +49,15 @@ export interface DriverAvailabilityMonth {
    * read-only. Optional: an older backend doesn't send it (then today onward).
    */
   editable?: string[]
-  /** This week (Sunday to Saturday) already has a set day, so it is fixed. */
+  /** Days of this month the driver already has a delivery on; fixed. */
+  booked?: string[]
+  /** The last day that can be set: one month from today. */
+  window_to?: string
+  /** No longer used by the app (the weekly lock is gone); older backends send it. */
   week_locked?: boolean
   /**
-   * Next month, when its first week is open (from the second-to-last week of
-   * this month). Only on a read of the current month.
+   * Next month, whose days up to `window_to` are open. Only on a read of the
+   * current month.
    */
   next?: DriverAvailabilityMonth | null
 }

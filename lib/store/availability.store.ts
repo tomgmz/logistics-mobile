@@ -1,11 +1,12 @@
 import { create } from 'zustand'
 import { driverApi, DriverAvailabilityMonth, DriverAvailabilityStatus } from '../api/driver.api'
 
-/** Next month's first week, when it is open (from this month's second-to-last week). */
+/** Next month, whose days up to one month from today are open. */
 export interface NextMonthDays {
   month:    string
   days:     string[]
   editable: string[]
+  booked:   string[]
 }
 
 /**
@@ -35,15 +36,17 @@ interface AvailabilityStore {
   // The days of `month` the driver may change now (server's rule); null from an
   // older backend, which means "today onward".
   editable:    string[] | null
-  // This week already has a set day, so the whole week is fixed.
-  weekLocked:  boolean
+  // Days of `month` the driver already has a delivery on; they can't change.
+  booked:      string[]
+  // The last day that can be set (one month from today); null from an older backend.
+  windowTo:    string | null
   next:        NextMonthDays | null
   loadingDays: boolean
   savingDays:  boolean
 
   refresh:      () => Promise<void>
   loadDays:     (month: string) => Promise<void>
-  /** Saves the month; `nextDays` (next month's first week) only when it changed. */
+  /** Saves the month; `nextDays` (next month's days) only when it changed. */
   saveDays:     (month: string, days: string[], nextDays?: string[] | null) => Promise<void>
   reset:        () => void
 }
@@ -55,8 +58,11 @@ function monthState(m: DriverAvailabilityMonth) {
     days:       m.days,
     today:      m.today,
     editable:   m.editable ?? null,
-    weekLocked: m.week_locked ?? false,
-    next:       m.next ? { month: m.next.month, days: m.next.days, editable: m.next.editable ?? [] } : null,
+    booked:     m.booked ?? [],
+    windowTo:   m.window_to ?? null,
+    next:       m.next
+      ? { month: m.next.month, days: m.next.days, editable: m.next.editable ?? [], booked: m.next.booked ?? [] }
+      : null,
   }
 }
 
@@ -71,7 +77,8 @@ export const useAvailabilityStore = create<AvailabilityStore>((set, get) => ({
   days:        [],
   today:       null,
   editable:    null,
-  weekLocked:  false,
+  booked:      [],
+  windowTo:    null,
   next:        null,
   loadingDays: false,
   savingDays:  false,
@@ -130,7 +137,7 @@ export const useAvailabilityStore = create<AvailabilityStore>((set, get) => ({
     })
     try {
       // Next month first, then this month: the reply to this month's save
-      // carries both months (and whether this week is now fixed).
+      // carries both months.
       if (pending && nextDays) await driverApi.setAvailabilityDays(pending.month, nextDays)
       const next = await driverApi.setAvailabilityDays(month, days)
       set({ ...monthState(next), error: null })
@@ -144,7 +151,7 @@ export const useAvailabilityStore = create<AvailabilityStore>((set, get) => ({
 
   reset: () => set({
     status: null, onDelivery: false, inTransit: false, loading: false, error: null,
-    month: null, days: [], today: null, editable: null, weekLocked: false, next: null,
+    month: null, days: [], today: null, editable: null, booked: [], windowTo: null, next: null,
     loadingDays: false, savingDays: false,
   }),
 }))
