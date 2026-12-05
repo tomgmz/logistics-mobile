@@ -216,12 +216,6 @@ export function formatCacheAge(savedAt: string): string {
   return `${Math.floor(diffH / 24)}d ago`
 }
 
-export function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-PH', {
-    month: 'long', day: 'numeric', year: 'numeric',
-  })
-}
-
 /** "Dec 1, 2026" — for tight spots like the home screen card's header row. */
 export function formatShortDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('en-PH', {

@@ -31,7 +31,7 @@ import {
   filterBookings,
   statusConfigFor,
   formatCacheAge,
-  formatDate,
+  formatShortDate,
   formatTime,
   getProgress,
   isFilterKey,
@@ -114,7 +114,7 @@ function BookingCard({ booking, onPress, index }: BookingCardProps) {
             </Text>
             <View className="w-1 h-1 rounded-full bg-surface-overlay" />
             <Text className="text-xs text-ink-faint font-medium">
-              {formatDate(booking.schedule_date)}
+              {formatShortDate(booking.schedule_date)}
             </Text>
           </View>
 
