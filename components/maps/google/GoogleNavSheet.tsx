@@ -84,6 +84,8 @@ export interface SheetStop {
 }
 
 interface Props {
+  /** The booking number (reference) shown at the top of the panel; hidden while unknown. */
+  bookingNumber?:   string | null
   stops:    SheetStop[]
   /** Index into `stops` of the one being driven to. */
   legIndex: number
@@ -134,6 +136,7 @@ function placeName(address: string): string {
 }
 
 export function GoogleNavSheet({
+  bookingNumber,
   stops,
   legIndex,
   etaSeconds,
@@ -149,6 +152,12 @@ export function GoogleNavSheet({
   const { height: screenH, width: sheetW } = useWindowDimensions()
 
   const [expanded, setExpanded] = useState(false)
+
+  // The stepper's own width, so the steps can share it out: a short run spreads
+  // across the whole row instead of bunching on the left, and a long one keeps
+  // the minimum step width and scrolls.
+  const [stepperW, setStepperW] = useState(0)
+  const stepW = stops.length > 0 ? Math.max(STEP_W, Math.floor(stepperW / stops.length)) : STEP_W
 
   const peekH = SHEET_PEEK_H + insets.bottom
   const openH = Math.min(screenH * 0.6, 480) + insets.bottom
@@ -373,6 +382,14 @@ export function GoogleNavSheet({
         scrollEnabled={expanded}
         nestedScrollEnabled
       >
+        {/* The booking this run belongs to, as ops, the client and the paperwork name it. */}
+        {bookingNumber ? (
+          <View style={s.bookingRow}>
+            <Text style={s.bookingLabel}>BOOKING</Text>
+            <Text style={s.bookingNumber} numberOfLines={1} selectable>{bookingNumber}</Text>
+          </View>
+        ) : null}
+
         {/* Route header */}
         <View style={s.rowBetween}>
           <Text style={s.sectionTitle}>Route</Text>
@@ -388,15 +405,25 @@ export function GoogleNavSheet({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={s.stepper}
           style={{ marginTop: 14 }}
+          onLayout={(e) => setStepperW(e.nativeEvent.layout.width)}
         >
           {stops.map((stop, i) => {
             const done    = i < legIndex
             const current = i === legIndex
             const isLast  = i === stops.length - 1
             return (
-              <View key={`${stop.label}-${stop.address}`} style={s.step}>
+              <View key={`${stop.label}-${stop.address}`} style={[s.step, { width: stepW }]}>
                 {!isLast && (
-                  <View style={[s.stepLine, { backgroundColor: i < legIndex ? D.cyan : D.track }]} />
+                  <View
+                    style={[
+                      s.stepLine,
+                      {
+                        left:            stepW / 2 + STEP_DOT / 2 + 3,
+                        width:           stepW - STEP_DOT - 6,
+                        backgroundColor: i < legIndex ? D.cyan : D.track,
+                      },
+                    ]}
+                  />
                 )}
                 <View style={s.stepTruck}>
                   {current && <Truck size={13} color={D.cyan} />}
@@ -415,7 +442,7 @@ export function GoogleNavSheet({
                       </Text>}
                 </View>
                 <Text
-                  style={[s.stepLabel, !done && !current && { color: D.faint }]}
+                  style={[s.stepLabel, { maxWidth: stepW - 6 }, !done && !current && { color: D.faint }]}
                   numberOfLines={1}
                 >
                   {placeName(stop.address)}
@@ -624,6 +651,23 @@ const s = StyleSheet.create({
     paddingTop:        10,
   },
 
+  bookingRow: {
+    flexDirection: 'row',
+    alignItems:    'baseline',
+    gap:           8,
+    marginBottom:  10,
+  },
+  bookingLabel: {
+    color:    D.faint,
+    fontSize: 10,
+  },
+  bookingNumber: {
+    color:      D.cyan,
+    fontSize:   14,
+    fontFamily: FONTS.spartan.medium,
+    flexShrink: 1,
+  },
+
   rowBetween: {
     flexDirection:  'row',
     alignItems:     'flex-start',
@@ -646,15 +690,13 @@ const s = StyleSheet.create({
     paddingTop:    2,
     paddingBottom: 4,
   },
+  // Width (and the line's left/width) come from the measured stepper — see stepW.
   step: {
-    width:      STEP_W,
     alignItems: 'center',
   },
   stepLine: {
     position: 'absolute',
     top:      16 + STEP_DOT / 2 - 1,
-    left:     STEP_W / 2 + STEP_DOT / 2 + 3,
-    width:    STEP_W - STEP_DOT - 6,
     height:   2,
   },
   stepTruck: {
@@ -679,7 +721,6 @@ const s = StyleSheet.create({
     color:     D.white,
     fontSize:  10,
     marginTop: 4,
-    maxWidth:  STEP_W - 6,
   },
 
   placeName: {

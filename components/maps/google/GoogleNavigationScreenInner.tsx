@@ -21,7 +21,7 @@ import {
 } from '@googlemaps/react-native-navigation-sdk'
 
 import api from '../../../lib/api/auth.api'
-import { fetchBookingBody } from '../../../lib/driverBookings'
+import { fetchBookingBody, bookingRef as bookingNumberOf } from '../../../lib/driverBookings'
 import { flush } from '../../../lib/offlineQueue'
 import {
   confirmTripPickup,
@@ -421,6 +421,8 @@ function GoogleNavInner({ bookingId, routeToken, earlyStart = false, onBack }: P
   // continuation of the one the SDK is holding.
   const tripsRef   = useRef<Trip[]>([])
   const bookingRef = useRef<any>(null)
+  // The booking number shown at the top of the route panel.
+  const [bookingNumber, setBookingNumber] = useState<string | null>(null)
   // Set between runs: the current load is delivered and the truck is heading
   // back for the next one. Drives the "reload" card instead of the completion one.
   const [reloading, setReloading] = useState(false)
@@ -1525,6 +1527,7 @@ function GoogleNavInner({ bookingId, routeToken, earlyStart = false, onBack }: P
         const { trips } = await fetchTripsWithCache(bookingId)
         tripsRef.current   = trips
         bookingRef.current = booking
+        setBookingNumber(booking?.booking_id ? bookingNumberOf(booking) : null)
 
         // The driver may already have re-ordered this run's drop-offs before the
         // app was closed; rebuild in their order, not ops'.
@@ -2115,6 +2118,7 @@ function GoogleNavInner({ bookingId, routeToken, earlyStart = false, onBack }: P
           route board when expanded. Replaces Google's footer. */}
       {!SHOW_NATIVE_UI && !completed && stops.length > 0 && (
         <GoogleNavSheet
+          bookingNumber={bookingNumber}
           stops={stops}
           legIndex={legIndex}
           etaSeconds={navInfo?.nextEtaS}
