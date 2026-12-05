@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 /**
- * A pause on the delivery: weather, a breakdown, a closed pickup or drop-off.
+ * A pause on the delivery: weather, a breakdown, an accident, a closed pickup or drop-off.
  * Only the office (Operations or the Company Administrator) pauses and resumes
  * a delivery; the driver sees it here and waits. The office's note reaches the
  * driver in the "paused by the office" notification.
@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 export const PAUSE_REASONS = [
   { key: 'weather',           label: 'Bad weather' },
   { key: 'vehicle_breakdown', label: 'Vehicle breakdown' },
+  { key: 'accident',          label: 'Accident' },
   { key: 'pickup_closed',     label: 'Pickup point closed' },
   { key: 'dropoff_closed',    label: 'Drop-off point closed' },
   { key: 'road_closed',       label: 'Road closed' },
