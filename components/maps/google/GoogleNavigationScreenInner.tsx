@@ -674,6 +674,12 @@ function GoogleNavInner({ bookingId, routeToken, earlyStart = false, onBack }: P
     } catch { /* offline: the phone's own record stands */ }
     setPause(await currentPause(bookingId, server))
     if (server) {
+      // Every drop-off is on record already (the office finished it for the
+      // driver, or the other driver's phone did): nothing is left to guide to.
+      if (server.status === 'delivered' || server.status === 'completed' || server.status === 'failed') {
+        onFinishedElsewhereRef.current(server.status)
+        return
+      }
       setDelayInfo(isDelayedNow(server) ? server : null)
       // One phone navigates at a time. The other driver took over: stop here.
       // Nobody holds it (this phone opened navigation offline): claim it now.
@@ -692,6 +698,17 @@ function GoogleNavInner({ bookingId, routeToken, earlyStart = false, onBack }: P
   useLiveSignal('live:bookings', (ids) => {
     if (ids.size === 0 || ids.has(bookingId)) void refreshPause()
   }, { debounceMs: 1000 })
+  // A stop or loading recorded by the office (or the other driver's phone).
+  useLiveSignal(`route:booking:${bookingId}`, () => { void refreshPause() }, { debounceMs: 1000 })
+
+  // Backstop for a live signal that never arrived (realtime drops quietly on a
+  // weak signal): re-read once a minute while online. One small request.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!offlineRef.current && !completedRef.current) void refreshPause()
+    }, 60_000)
+    return () => clearInterval(t)
+  }, [refreshPause])
 
   // While paused, look again every 30 s: the office can end the pause from the
   // web, and the banner should not outlive it until the driver happens to reopen.
@@ -1147,6 +1164,38 @@ function GoogleNavInner({ bookingId, routeToken, earlyStart = false, onBack }: P
     navigationController.stopGuidance().catch(() => {})
     navigationController.cleanup().catch(() => {})
   }, [bookingId, navigationController])
+
+  // The booking was finished without this phone: the office recorded the last
+  // drop-off for the driver, or the other driver's phone did. Wrap up exactly as
+  // "Mark delivery as done" does (minus sending it: the server already has it)
+  // and go back to the booking, where "Arrived Back at the Fleet?" is next.
+  const onFinishedElsewhereRef = useRef<(status: string) => void>(() => {})
+  onFinishedElsewhereRef.current = (status: string) => {
+    if (completedRef.current) return
+    // This phone confirmed the last stop itself (the server then completes the
+    // booking on its own): the driver's own "Mark delivery as done" and closing
+    // card stay in charge.
+    const legs = legsRef.current
+    if (legs.length > 0 && legIndexRef.current >= legs.length) return
+    completedRef.current = true
+    clearBookingCache(bookingId)
+    clearRouteGeometry(bookingId)
+    void clearLocalProgress(bookingId)
+    clearStopOrders(tripsRef.current.map((t) => t.trip_id))
+    endNavSession()
+    releaseNavigation(bookingId)
+    guidingRef.current = false
+    navigationController.stopGuidance().catch(() => {})
+    navigationController.cleanup().catch(() => {})
+    void stopTracking().catch(() => {})
+    appAlert(
+      status === 'failed' ? 'Delivery closed by the office' : 'Every drop-off is recorded',
+      status === 'failed'
+        ? 'The office closed this delivery. Navigation has stopped. Drive the vehicle back to the fleet parking and confirm it on the booking.'
+        : 'All drop-offs on this delivery are recorded, so navigation has stopped. Drive the vehicle back to the fleet parking and confirm it on the booking.',
+      [{ text: 'OK', onPress: goBack }],
+    )
+  }
 
   // The other driver took over navigation on their phone (one phone at a
   // time). Guidance stops here and the saved session is dropped, so this phone

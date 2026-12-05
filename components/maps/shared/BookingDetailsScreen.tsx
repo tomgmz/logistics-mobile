@@ -601,6 +601,27 @@ export default function BookingDetailsScreen({ bookingId, onStart, onPreview, on
   }, { debounceMs: 800 })
   useLiveSignal(`route:booking:${bookingId}`, () => { void load() }, { debounceMs: 800 })
 
+  // Backstop for a live signal that never arrived (realtime drops quietly on a
+  // weak signal or a sleeping phone): while the delivery is on the road, re-read
+  // once a minute. Otherwise a stop the office records for the driver leaves
+  // this screen on Resume Navigation until the app is reopened.
+  const bookingStatus = booking?.status
+  useEffect(() => {
+    if (bookingStatus !== 'in_transit' || offline) return
+    const t = setInterval(() => { void load() }, 60_000)
+    return () => clearInterval(t)
+  }, [bookingStatus, offline, load])
+
+  // Finished without this phone (the office recorded the last drop-off, or the
+  // other driver did): guidance saved for Resume has nothing left to guide to.
+  useEffect(() => {
+    if (!resumable) return
+    if (bookingStatus === 'delivered' || bookingStatus === 'completed' || bookingStatus === 'failed') {
+      endNavSession()
+      setResumable(null)
+    }
+  }, [bookingStatus, resumable])
+
   // Handed to another driver while this screen is open: say so and leave, and
   // drop any guidance saved for it so Resume can't reopen it.
   useCrewWatch(bookingId, useCallback(() => {
