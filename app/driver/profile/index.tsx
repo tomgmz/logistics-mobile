@@ -390,7 +390,7 @@ function SecurityCard({ email, onPasskeys }: { email: string; onPasskeys: () => 
 
       <ActionRow
         title="Passkey"
-        hint="Sign in with your phone's fingerprint, face or screen lock instead of a code or password."
+        hint="Sign in with your phone's fingerprint or screen lock instead of a code or password."
         action={
           <OutlineButton
             icon={<PasskeyShieldIcon />}

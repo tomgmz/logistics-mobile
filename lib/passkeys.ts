@@ -91,7 +91,7 @@ export function checkPasskeySupport(): PasskeySupport {
         supported: false,
         reason:    'unavailable',
         message:
-          'This phone cannot set up a passkey. Check that a screen lock (fingerprint, face, ' +
+          'This phone cannot set up a passkey. Check that a screen lock (fingerprint ' +
           'or PIN) is enabled, then try again.',
       }
     }

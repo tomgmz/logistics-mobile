@@ -33,7 +33,7 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
  *
  * Every driver (8338's own and, since 2026-11-09, vendor drivers) is already
  * signed in, so their session is what authorises the passkey: one tap, the
- * phone's fingerprint/face/PIN prompt, done. They keep the emailed code and
+ * phone's fingerprint/PIN prompt, done. They keep the emailed code and
  * password; the passkey is a faster way in, not the only one. A vendor driver
  * can also get one from an emailed setup link (driver-setup).
  */
@@ -79,7 +79,7 @@ function unsupportedMessage(reason: string): string {
   if (reason === 'wrong-platform') {
     return 'Passkey setup is not available on this phone. Keep signing in with your email.'
   }
-  return 'This phone cannot set up a passkey. Check that a screen lock (fingerprint, face or PIN) is turned on, then open this page again.'
+  return 'This phone cannot set up a passkey. Check that a screen lock (fingerprint or PIN) is turned on, then open this page again.'
 }
 
 type Notice = { tone: 'ok' | 'info' | 'error'; text: string } | null
@@ -168,7 +168,7 @@ export default function PasskeysScreen() {
           </View>
           <Text style={styles.heroTitle}>Sign in with a passkey</Text>
           <Text style={styles.heroText}>
-            Use your phone's fingerprint, face or screen lock to sign in, with no code to wait
+            Use your phone's fingerprint or screen lock to sign in, with no code to wait
             for and no password to type.
             {' '}You can still sign in with your email at any time.
           </Text>

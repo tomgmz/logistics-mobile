@@ -255,7 +255,7 @@ export default function DriverSetupScreen() {
 
       <Text style={{ color: MUTED, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
         {firstName ? `Hi ${firstName}. ` : ''}
-        You will unlock this app with your fingerprint, face, or phone PIN.
+        You will unlock this app with your fingerprint or phone PIN.
         {'\n\n'}
         Nothing about the unlock is sent to us — the key stays on this phone.
         Your password and emailed sign-in code keep working too.
