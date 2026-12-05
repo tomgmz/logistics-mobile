@@ -118,6 +118,8 @@ export default function RoutePreviewScreen({ bookingId, onBack }: Props) {
   const [approach,    setApproach]    = useState<Approach | null>(null)
   const [approachNote, setApproachNote] = useState<string | null>(null)
   const [mapReady, setMapReady] = useState(false)
+  // The native map reported ready; the controller may arrive before or after it.
+  const nativeReady = useRef(false)
   // Measured from layout: the fit below needs the real viewport, not a guess.
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
 
@@ -381,7 +383,12 @@ export default function RoutePreviewScreen({ bookingId, onBack }: Props) {
       <MapView
         minZoomLevel={PH_MIN_ZOOM}
         style={StyleSheet.absoluteFill}
-        onMapViewControllerCreated={(c) => { controller.current = c; setMapReady(true) }}
+        // Ready only when the native map says so. The controller exists earlier
+        // (when the ref attaches), and lines or pins added in that window are
+        // accepted and silently dropped: the route line never appeared (user
+        // 2026-12-06), the same fault OfflineRoutePreview measured on a device.
+        onMapViewControllerCreated={(c) => { controller.current = c; if (nativeReady.current) setMapReady(true) }}
+        onMapReady={() => { nativeReady.current = true; if (controller.current) setMapReady(true) }}
         // No initialCameraPosition: it is read once at mount, and the booking
         // that decides where to look has not loaded by then. The framing effect
         // owns the camera instead.
