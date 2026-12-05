@@ -9,7 +9,7 @@ import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Search, MessageCircle, Plus, ChevronLeft } from 'lucide-react-native'
 import { useNetInfo } from '@react-native-community/netinfo'
-import { useCatchUp } from '../../../hooks/useLiveSignal'
+import { useCatchUp, useLiveSignal } from '../../../hooks/useLiveSignal'
 import { useAuthStore } from '../../../lib/store/auth.store'
 import { messagingApi } from '../../../lib/api/messaging.api'
 import { useMessagingRealtime } from '../../../hooks/useMessagingRealtime'
@@ -226,6 +226,14 @@ export default function MessagesScreen() {
   useEffect(() => { fetchAll() }, [fetchAll])
   // Back from the background or offline: changes made meanwhile never arrived live.
   useCatchUp(() => { void fetchAll() })
+  // A person was archived, deactivated or restored: their tag follows live.
+  // Only for people shown here: other user edits (passkeys, profiles) and the
+  // empty catch-up set skip it (useCatchUp above covers coming back).
+  useLiveSignal('live:users', (ids) => {
+    const shown = conversations.some(c => ids.has(c.other_user.user_id))
+      || groups.some(g => g.members.some(m => ids.has(m.user.user_id)))
+    if (shown) void fetchAll()
+  })
 
   useMessagingRealtime({
     currentUserId,

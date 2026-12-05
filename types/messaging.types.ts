@@ -9,6 +9,8 @@ export interface MessagableUser {
   role:       string
   email:      string
   booking_id?: string
+  /** A vendor's driver: one-to-one messages only, never in a group. */
+  is_vendor_driver?: boolean
 }
 
 export interface ConversationWithDetails {

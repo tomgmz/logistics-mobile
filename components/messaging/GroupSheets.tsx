@@ -198,8 +198,8 @@ function AddSheet({ groupId, members, isCreator, onClose, onDone }: {
   useEffect(() => {
     const inGroup = new Set(members.filter(m => m.status !== 'declined').map(m => m.user_id))
     messagingApi.getMessagableUsers()
-      // Clients talk one-to-one only; the API refuses them in groups.
-      .then(us => setUsers(us.filter(u => u.role !== 'client' && !inGroup.has(u.user_id))))
+      // Vendor drivers get one-to-one messages only; the API refuses them in groups.
+      .then(us => setUsers(us.filter(u => !u.is_vendor_driver && !inGroup.has(u.user_id))))
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [members])

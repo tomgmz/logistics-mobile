@@ -11,6 +11,7 @@ import type { MessagableUser } from '../../types/messaging.types'
 import { roleLabel, matchesPersonSearch } from '../../lib/roles'
 import { FONTS } from '../../lib/config/fonts'
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight'
+import { useAuthStore } from '../../lib/store/auth.store'
 
 const C = {
   bg:       '#0a0a0a',
@@ -44,6 +45,7 @@ export default function ComposeModal({
   visible, onClose, onConversationReady, onGroupCreated,
 }: ComposeModalProps) {
   const insets = useSafeAreaInsets()
+  const isVendorDriver = useAuthStore((s) => s.user?.drivers?.is_external === true)
 
   const [mode,      setMode]      = useState<Mode>('dm')
   const [users,     setUsers]     = useState<MessagableUser[]>([])
@@ -67,9 +69,9 @@ export default function ComposeModal({
   }, [visible])
 
   // By name or role: "company administrator", "operations manager", "gm".
-  // Clients talk one-to-one only; the API refuses them in groups.
+  // Vendor drivers get one-to-one messages only; the API refuses them in groups.
   const filtered = useMemo(
-    () => users.filter(u => (mode === 'dm' || u.role !== 'client') && matchesPersonSearch(search, u)),
+    () => users.filter(u => (mode === 'dm' || !u.is_vendor_driver) && matchesPersonSearch(search, u)),
     [users, search, mode],
   )
 
@@ -131,8 +133,8 @@ export default function ComposeModal({
             </TouchableOpacity>
           </View>
 
-          {/* DIRECT / GROUP */}
-          <View style={styles.toggle}>
+          {/* DIRECT / GROUP. A vendor's driver has no group chats, so no toggle. */}
+          {!isVendorDriver && <View style={styles.toggle}>
             {(['dm', 'group'] as const).map(m => (
               <TouchableOpacity
                 key={m}
@@ -143,7 +145,7 @@ export default function ComposeModal({
                 <Text style={styles.toggleText}>{m === 'dm' ? 'DIRECT' : 'GROUP'}</Text>
               </TouchableOpacity>
             ))}
-          </View>
+          </View>}
 
           {/* Search */}
           <View style={styles.searchWrap}>

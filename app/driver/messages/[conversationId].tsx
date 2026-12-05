@@ -5,7 +5,7 @@ import {
   Modal, Keyboard,
 } from 'react-native'
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router'
-import { useCatchUp } from '../../../hooks/useLiveSignal'
+import { useCatchUp, useLiveSignal } from '../../../hooks/useLiveSignal'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Trash2, ChevronLeft } from 'lucide-react-native'
 import Reanimated, { useSharedValue, useAnimatedStyle, runOnJS } from 'react-native-reanimated'
@@ -134,7 +134,7 @@ export default function DmChatScreen() {
   const { user }      = useAuthStore()
   const currentUserId = user?.user_id ?? ''
 
-  const { conversationId, participantName, participantRole, participantId, bookingId, participantStatus } = useLocalSearchParams<{
+  const { conversationId, participantName, participantRole, participantId, bookingId, participantStatus: participantStatusParam } = useLocalSearchParams<{
     conversationId:  string
     participantName: string
     participantRole?: string
@@ -146,6 +146,9 @@ export default function DmChatScreen() {
 
   const [activeConvId, setActiveConvId] = useState(conversationId)
   const isDraft = !activeConvId || activeConvId === 'new'
+  // Starts from the list's value; read again on open (a push tap passes none)
+  // and whenever this person's account changes (archived, deactivated, restored).
+  const [participantStatus, setParticipantStatus] = useState<string | undefined>(participantStatusParam)
 
   // Suppress push notifications for this conversation while it is on screen.
   useFocusEffect(
@@ -251,13 +254,24 @@ export default function DmChatScreen() {
 
   useEffect(() => { fetchMessages() }, [fetchMessages])
   // Back from the background or offline: messages sent meanwhile never arrived live.
-  useCatchUp(() => { void fetchMessages() })
+  // This person's account changed: re-read only their status (not your read
+  // position, which marks where the unread messages start).
+  const refreshStatus = useCallback(() => {
+    if (isDraft) return
+    messagingApi.getConversations().then(convs => {
+      const conv = convs.find(c => c.conversation_id === activeConvId)
+      if (conv) setParticipantStatus(conv.other_user.account_status ?? 'active')
+    }).catch(() => {})
+  }, [activeConvId, isDraft])
+  useLiveSignal('live:users', (ids) => { if (participantId && ids.has(participantId)) refreshStatus() })
+  useCatchUp(() => { void fetchMessages(); refreshStatus() })
 
   useEffect(() => {
     if (isDraft) { setMyLastReadAt(null); return }
     messagingApi.getConversations().then(convs => {
       const conv = convs.find(c => c.conversation_id === activeConvId)
       if (conv) {
+        setParticipantStatus(conv.other_user.account_status ?? 'active')
         setOtherLastReadAt(
           conv.participant_a_id === currentUserId
             ? conv.participant_b_last_read_at

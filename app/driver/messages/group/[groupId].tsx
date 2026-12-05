@@ -32,7 +32,7 @@ import { FONTS } from '../../../../lib/config/fonts'
 import { nameWithRole } from '../../../../lib/roles'
 import { useMessageDraft } from '../../../../lib/messageDraft'
 import { cachedData, storeData } from '../../../../lib/query/useApiQuery'
-import { useCatchUp } from '../../../../hooks/useLiveSignal'
+import { useCatchUp, useLiveSignal } from '../../../../hooks/useLiveSignal'
 import { appAlert } from '../../../../lib/appAlert'
 
 const C = {
@@ -390,6 +390,8 @@ export default function GroupChatScreen() {
   useEffect(() => { fetchMessages() }, [fetchMessages])
   // Back from the background or offline: messages sent meanwhile never arrived live.
   useCatchUp(() => { void fetchMessages(); void loadGroup() })
+  // A member was archived, deactivated or restored: their tag follows live.
+  useLiveSignal('live:users', (ids) => { if (members.some(m => ids.has(m.user_id))) void loadGroup() })
 
   // Marked read only after your last read was taken.
   useEffect(() => {
