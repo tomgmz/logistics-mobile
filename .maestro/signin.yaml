@@ -1,0 +1,21 @@
+appId: ph.logistics8338.mobile
+---
+- tapOn:
+    text: "Continue"
+    optional: true
+- extendedWaitUntil:
+    visible: "you@company.com"
+    timeout: 90000
+- tapOn: "you@company.com"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn:
+    text: "Sign in"
+    index: 1
+- tapOn: "Use my password"
+- tapOn: "Your password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Sign in"
+- waitForAnimationToEnd:
+    timeout: 8000

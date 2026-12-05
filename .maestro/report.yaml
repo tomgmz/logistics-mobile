@@ -1,0 +1,51 @@
+appId: ph.logistics8338.mobile
+# A driver files a detailed report from the app on their in-transit booking.
+# env: BOOKING_ID, TYPE_LABEL (tile text), SUB_TYPE, CONTINUE ("Yes" | "No"), SHOT
+---
+- openLink: "logistics-mobile://driver/reports/new?bookingId=${BOOKING_ID}"
+# In-transit drivers are asked for background location a moment after the
+# screen opens; wait for it and dismiss it so no swipe lands on "Open Settings".
+- extendedWaitUntil:
+    visible: "Not now"
+    timeout: 8000
+    optional: true
+- tapOn:
+    text: "Not now"
+    optional: true
+- extendedWaitUntil:
+    visible: "Report a case"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "${TYPE_LABEL}"
+    direction: UP
+    timeout: 10000
+- tapOn:
+    text: "${TYPE_LABEL}"
+# The form keeps a draft: if the type was already picked, that tap cleared it.
+- runFlow:
+    when:
+      notVisible: "${SUB_TYPE}"
+    commands:
+      - tapOn:
+          text: "${TYPE_LABEL}"
+- tapOn: "${SUB_TYPE}"
+- scrollUntilVisible:
+    element: "DESCRIPTION.*"
+    timeout: 10000
+- tapOn: 'E.g. .*'
+- inputText: "Reported from the phone by the automated test (Maestro)."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "CAN THE TRIP CONTINUE.*"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Submit Report"
+    timeout: 15000
+- tapOn:
+    text: "${CONTINUE}"
+    below: "CAN THE TRIP CONTINUE.*"
+- takeScreenshot: ${SHOT}-filled
+- tapOn: "Submit Report"
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: ${SHOT}-sent

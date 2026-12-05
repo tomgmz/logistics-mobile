@@ -1,0 +1,17 @@
+appId: ph.logistics8338.mobile
+---
+- openLink: "logistics-mobile://driver/profile"
+- extendedWaitUntil:
+    visible: "PROFILE"
+    timeout: 20000
+- repeat:
+    times: 4
+    commands:
+      - swipe:
+          direction: UP
+          duration: 400
+- tapOn: "Sign Out"
+- tapOn: "Yes"
+- extendedWaitUntil:
+    visible: "you@company.com"
+    timeout: 30000

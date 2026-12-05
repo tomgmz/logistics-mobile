@@ -1,0 +1,13 @@
+appId: ph.logistics8338.mobile
+# Route Preview draws the route line (user 2026-12-06). env: REF (an assigned booking on Home).
+---
+- tapOn: "${REF}.*"
+- tapOn:
+    text: "Skip tour"
+    optional: true
+- tapOn: "Preview Route"
+- extendedWaitUntil:
+    notVisible: "Drawing the route…"
+    timeout: 20000
+- assertVisible: "Pickup \+ \d+ drop-off.*"
+- takeScreenshot: route-preview
