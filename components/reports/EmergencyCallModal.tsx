@@ -93,8 +93,11 @@ export function EmergencyCallModal({ reportId, onFallback, onDone }: Props) {
     if (closedRef.current) return
     closedRef.current = true
     stopRingback()
-    await teardown()
+    // Tell the server first: it is what tells Operations' browsers the call is
+    // over. Waiting on teardown could hold that up, since stopping the audio
+    // session can stall on some Android phones.
     if (callIdRef.current) void endEmergencyCall(callIdRef.current, reason, detail)
+    await teardown()
     if (dialOut) {
       onDone()
       onFallback()
