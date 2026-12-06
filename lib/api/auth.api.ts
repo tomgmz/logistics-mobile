@@ -294,6 +294,8 @@ export interface AuthStatusResponse {
   locked:        boolean
   permanent?:    boolean
   locked_until?: string
+  /** Seconds left on a temporary lock, counted on the server (count down from this, not locked_until). */
+  locked_seconds?: number
   // No role since 2026-11-19 (security review F-03).
 }
 

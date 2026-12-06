@@ -506,6 +506,28 @@ function HeroBackdrop() {
   )
 }
 
+/** One lock's length on the server (ACCOUNT_LOCK_MINS = 3). */
+const LOCK_MINS = 3
+
+/**
+ * When a temporary lock ends, on this phone's clock. The server's seconds left
+ * come first: they don't depend on the phone's clock, which made a 3-minute
+ * lock show minutes longer on a device whose clock was behind (2026-12-06).
+ * locked_until is only for a server that doesn't send them yet. Capped at one
+ * lock's length.
+ */
+function lockExpiryFrom(status: { locked_seconds?: number; locked_until?: string }): number {
+  const cap = Date.now() + LOCK_MINS * 60_000
+  if (typeof status.locked_seconds === 'number' && status.locked_seconds > 0) {
+    return Math.min(cap, Date.now() + status.locked_seconds * 1000)
+  }
+  if (status.locked_until) {
+    const expiry = new Date(status.locked_until).getTime()
+    if (Number.isFinite(expiry)) return Math.min(cap, expiry)
+  }
+  return cap
+}
+
 function useLockCountdown(
   lockState:     LockState,
   lockExpiresAt: React.MutableRefObject<number>,
@@ -608,8 +630,7 @@ export default function SignInScreen() {
       if (status.permanent) {
         setLockState('permanent')
       } else if (status.locked_until) {
-        const expiry = new Date(status.locked_until).getTime()
-        lockExpiresAt.current = expiry
+        lockExpiresAt.current = lockExpiryFrom(status)
         setLockState('temporary')
       }
     } catch {
@@ -624,11 +645,9 @@ export default function SignInScreen() {
     if (detected === 'temporary') {
       try {
         const status = await getAuthStatus(emailAddr)
-        if (status.locked_until) {
-          lockExpiresAt.current = new Date(status.locked_until).getTime()
-        }
+        lockExpiresAt.current = lockExpiryFrom(status)
       } catch {
-        lockExpiresAt.current = Date.now() + 3 * 60_000
+        lockExpiresAt.current = Date.now() + LOCK_MINS * 60_000
       }
     }
   }, [])
@@ -652,7 +671,7 @@ export default function SignInScreen() {
       if (status.permanent) {
         setLockState('permanent')
       } else if (status.locked_until) {
-        lockExpiresAt.current = new Date(status.locked_until).getTime()
+        lockExpiresAt.current = lockExpiryFrom(status)
         setLockState('temporary')
       } else {
         setLockState('none')
