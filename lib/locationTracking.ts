@@ -4,7 +4,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import NetInfo from '@react-native-community/netinfo'
 import { AppState, Linking } from 'react-native'
 
-import api from './api/auth.api'
+import api, { TokenStore } from './api/auth.api'
+import { endNavSession } from './navSession'
+import { releaseNavigator } from './releaseNavigator'
 import { distanceInMetres, type Coordinates } from './stopGeofence'
 import { appAlert } from './appAlert'
 
@@ -256,6 +258,22 @@ async function considerFix(location: Location.LocationObject): Promise<void> {
     // the truck's position, and every further ping would be refused the same way.
     if (e?.response?.status === 403 && /not assigned/i.test(e?.response?.data?.message ?? '')) {
       await stopTracking()
+    }
+    // The session is over: the account was deactivated or archived, or signed
+    // in on another phone. The interceptor clears the tokens only on a real
+    // 401 from the refresh (never on lost signal), so a 401 with no refresh
+    // token left means nobody is signed in on this phone any more. Stop here
+    // as well as in the app's session-expired handler: with the app swiped
+    // away this task runs on its own, no handler is registered, and it would
+    // otherwise ping (and Google would keep giving directions) for good.
+    // (`noRefreshToken`: a later ping, after the tokens were already cleared,
+    // fails before it reaches the server and carries no HTTP status.)
+    const authRefused = e?.response?.status === 401 || e?.noRefreshToken === true
+    if (authRefused && !(await TokenStore.getRefresh().catch(() => null))) {
+      await stopTracking()
+      endNavSession()
+      await releaseNavigator()
+      return
     }
     // Otherwise dropped on purpose. Retrying would send a position that is
     // already stale by the time it lands, and the next fix is seconds away.

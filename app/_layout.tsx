@@ -18,6 +18,7 @@ import { flush } from '../lib/offlineQueue'
 import { configureNetwork } from '../lib/network'
 import { warnIfUnsupportedDevice } from '../lib/deviceSupport'
 import { appAlert } from '../lib/appAlert'
+import { releaseDriverDevice } from '../lib/signOut'
 import { AppAlertHost } from '../components/ui/AppAlertHost'
 
 SplashScreen.preventAutoHideAsync()
@@ -38,6 +39,15 @@ export default function RootLayout() {
 
   useEffect(() => {
     setSessionExpiredHandler((reason) => {
+      // The server ended the session (deactivated, archived, signed in
+      // elsewhere): stop guidance, voice and position sharing too, exactly as
+      // the Sign out button does. Clearing the user alone left Google's
+      // navigator talking and the location task pinging behind the sign-in
+      // screen.
+      void releaseDriverDevice()
+      // Requests already in flight (a location ping, a list refresh) can each
+      // land here once more; the first one has already signed out and said why.
+      if (!useAuthStore.getState().user) return
       clearUser()
       router.replace('/sign-in')
       // Say why, when the server did (e.g. a vendor driver's last booking closed).
