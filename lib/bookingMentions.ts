@@ -64,6 +64,10 @@ export function insertMention(text: string, start: number, caret: number, ref: s
 
 /** "in_transit" → "In Transit". */
 export function bookingStatusLabel(status: string): string {
+  // The client cancelled it before approval (server key client_cancelled); a plain
+  // cancelled booking is 8338's rejection (user 2026-11-24 / 2026-12-07).
+  if (status === 'client_cancelled') return 'Cancelled'
+  if (status === 'cancelled') return 'Rejected'
   return status.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
