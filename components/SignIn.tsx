@@ -18,6 +18,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
 import {
+  checkEmailRegistered,
   getAuthStatus,
   getMe,
   loginWithPassword,
@@ -35,6 +36,8 @@ import { ConfirmDialog } from './ui/ConfirmDialog'
 import { appAlert } from '../lib/appAlert'
 
 const CYAN  = '#4df9ed'
+/** The email step's answer for an address with no account (same text on the web). */
+const NO_ACCOUNT_MESSAGE = "We couldn't find an account with this email. Check it for typos, or contact whoever set up your account."
 const MUTED = '#818181'
 
 function formatCountdown(seconds: number): string {
@@ -354,6 +357,13 @@ function FieldLabel({ children }: { children: string }) {
   )
 }
 
+/** A quiet line under the code step's heading. */
+function EmailHint({ text }: { text: string }) {
+  return (
+    <Text className="text-[12px] leading-[18px] mt-1 mb-3 ml-1 text-ink-secondary">{text}</Text>
+  )
+}
+
 function ErrorRow({ message, center }: { message: string; center?: boolean }) {
   return (
     <MotiView
@@ -663,6 +673,22 @@ export default function SignInScreen() {
     setLoading(true)
     inFlight.current = true
     try {
+      // The address is checked before the password / code step (user
+      // 2026-12-07, like Google, Microsoft and Amazon): no account stops here.
+      // A server without the check yet (404) or no answer at all carries on;
+      // the next step still refuses an address with no account.
+      let registered = true
+      try {
+        registered = await checkEmailRegistered(trimmed)
+      } catch (checkErr: any) {
+        const code = checkErr?.response?.status
+        if (code !== 404 && checkErr?.response) throw checkErr
+      }
+      if (!registered) {
+        setError(NO_ACCOUNT_MESSAGE)
+        return
+      }
+
       const status = await getAuthStatus(trimmed)
 
       // Everyone chooses between a password and an emailed code: the server no
@@ -1078,6 +1104,7 @@ export default function SignInScreen() {
               <MotiView key="otp" {...slide()}>
                 <StepHeading title="Enter your code" subtitle="We emailed a 6-digit code to" />
                 <EmailChip email={email} onChange={handleChangeEmail} />
+                <EmailHint text="No email after a minute? Check your spam folder." />
 
                 <TextInput
                   ref={otpRef}

@@ -335,6 +335,15 @@ export interface AuthResponse {
   user:             AuthUser
 }
 
+/** Sign-in email step: does this address have an account? Archived (deleted) ones don't. */
+export async function checkEmailRegistered(email: string): Promise<boolean> {
+  const { data } = await api.post<{ status: string; data: { registered: boolean } }>(
+    '/auth/check-email',
+    { email }
+  )
+  return data.data.registered
+}
+
 export async function getAuthStatus(email: string): Promise<AuthStatusResponse> {
   const { data } = await api.post<{ status: string; data: AuthStatusResponse }>(
     '/auth/status',
